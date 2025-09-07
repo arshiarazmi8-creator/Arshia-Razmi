@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<title>تعداد دور چرخ</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Roboto:wght@400;700&display=swap');
+
+body {
+    margin:0;
+    padding:0;
+    background:#f5f5fa;
+    color:#333333;
+    text-align:center;
+    font-family: 'Lato', sans-serif;
+}
+
+#count {
+    font-size:6em;
+    margin:40px auto 15px auto;
+    font-family: 'Roboto', sans-serif;
+    color:#cc0000;
+    background:#f5f5fa;
+    padding:45px 90px;
+    border:5px solid #000000;
+    border-radius:15px;
+    display:inline-block;
+    box-shadow: inset 0 0 8px #000000, 0 0 15px #333333;
+}
+
+#label {
+    font-size:2em;
+    font-family: 'Lato', sans-serif;
+    color:#555555;
+    margin-bottom:30px;
+    font-weight:700;
+    letter-spacing:1px;
+}
+
+.controls {
+    margin:30px 0;
+}
+
+button {
+    font-size:1.3em;
+    font-weight:700;
+    margin:10px;
+    padding:14px 35px;
+    background: #ffffff;
+    border:2px solid #555555;
+    border-radius:10px;
+    color:#333333;
+    cursor:pointer;
+    transition: all 0.2s ease-in-out;
+    box-shadow: 2px 2px 6px rgba(0,0,0,0.15);
+}
+
+button:hover {
+    background:#e0e0e5;
+    border-color:#333333;
+    color:#000000;
+    box-shadow: 0 0 10px rgba(0,0,0,0.3);
+}
+
+video {
+    width:100%;
+    max-width:400px;
+    border:1px solid #ccc;
+    border-radius:8px;
+    margin-top:20px;
+}
+</style>
+</head>
+<body>
+
+<div id="count">0</div>
+<div id="label">تعداد دور چرخ</div>
+
+<video id="video" autoplay playsinline></video>
+<div class="controls">
+    <button id="startBtn">شروع</button>
+    <button id="stopBtn">توقف</button>
+    <button id="resetBtn">ریست</button>
+</div>
+
+<script>
+const video = document.getElementById('video');
+const countEl = document.getElementById('count');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const resetBtn = document.getElementById('resetBtn');
+
+let count = 0;
+let running = false;
+let ledVisible = false;
+
+// دسترسی به دوربین عقب (Environment)
+navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+  .then(stream => video.srcObject = stream)
+  .catch(err => alert('دوربین فعال نشد: ' + err));
+
+const canvas = document.createElement('canvas');
+const ctx = canvas.getContext('2d');
+
+function processFrame() {
+    if (!running) {
+        requestAnimationFrame(processFrame);
+        return;
+    }
+
+    if(video.videoWidth === 0){
+        requestAnimationFrame(processFrame);
+        return;
+    }
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const frame = ctx.getImageData(0,0,canvas.width,canvas.height);
+    const data = frame.data;
+    let redPixelCount = 0;
+
+    for(let i=0;i<data.length;i+=4){
+        const r=data[i], g=data[i+1], b=data[i+2];
+        // فقط قرمز روشن و مشخص
+        if(r>180 && r>g*2 && r>b*2){
+            redPixelCount++;
+        }
+    }
+
+    const LED_THRESHOLD = 50; // حداقل تعداد پیکسل برای شناسایی LED
+    if(redPixelCount > LED_THRESHOLD){
+        if(!ledVisible){
+            count++;
+            countEl.textContent = count;
+            ledVisible = true;
+        }
+    } else {
+        ledVisible = false;
+    }
+
+    requestAnimationFrame(processFrame);
+}
+
+startBtn.addEventListener('click',()=>{ running=true; });
+stopBtn.addEventListener('click',()=>{ running=false; });
+resetBtn.addEventListener('click',()=>{
+    count=0;
+    countEl.textContent=count;
+});
+
+video.addEventListener('play',()=>requestAnimationFrame(processFrame));
+</script>
+
+</body>
+</html>
